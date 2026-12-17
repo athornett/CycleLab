@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+*.pyc
+tests/_tmp_model.pkl
+tests/_smoke_model.pkl
+# only the synthetic-trained default model is shared; your own models may contain your data
+models/*
+!models/default_model.pkl
