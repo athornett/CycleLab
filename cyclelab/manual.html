@@ -288,10 +288,11 @@ python -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
 .venv\Scripts\python.exe run.py</pre>
 <h3>GitHub</h3>
-<p>The project is in the <b>private</b> repository <code>athornett/CycleLab</code>. Git ignores everything in
-<code>models/</code> except <code>default_model.pkl</code>. Fine-tuning overwrites that file with a model containing your data,
-so if you do not want your data uploaded, save fine-tuned models under another name and do not commit the changed default model.
-To make the repository public: <code>gh repo edit athornett/CycleLab --visibility public --accept-visibility-change-consequences</code>.</p>
+<p>The project is in the <b>public</b> repository
+<a href="https://github.com/athornett/CycleLab">github.com/athornett/CycleLab</a>, so anything committed and pushed there
+can be seen by anyone. Git ignores everything in <code>models/</code> except <code>default_model.pkl</code>.
+Fine-tuning overwrites that file with a model containing copies of your training data, so <b>save fine-tuned models under
+another name</b> and do not commit a changed <code>default_model.pkl</code> unless you are happy to publish that data.</p>
 
 <!-- ============================================================ -->
 <h2><a name="licence"></a>13. Licences</h2>
