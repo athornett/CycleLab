@@ -15,12 +15,12 @@ from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg, NavigationToolb
 from matplotlib.figure import Figure
 from matplotlib.patches import Rectangle
 from PySide6.QtCore import Qt, QThread, Signal
-from PySide6.QtGui import QAction
+from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog,
                                QFormLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
                                QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton,
                                QSpinBox, QSplitter, QTableWidget, QTableWidgetItem, QTabWidget,
-                               QVBoxLayout, QWidget)
+                               QVBoxLayout, QWidget, QDialog, QTextBrowser)
 
 from . import __version__, filters, fringes, ml, preprocess, sedrate, spectral
 
@@ -128,6 +128,65 @@ def side_panel(*widgets):
     return w
 
 
+# ====================================================================== manual
+MANUAL_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "manual.html")
+TAB_ANCHORS = {0: "data", 1: "spectrum", 2: "evolutive", 3: "filter", 4: "sedrate", 5: "fringes", 6: "nn"}
+
+
+class ManualDialog(QDialog):
+    """Non-modal viewer for the embedded HTML user manual, with search."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("CycleLab user manual")
+        self.resize(900, 800)
+        self.setWindowFlag(Qt.WindowMaximizeButtonHint, True)
+        self.browser = QTextBrowser()
+        self.browser.setOpenExternalLinks(True)
+        try:
+            with open(MANUAL_PATH, encoding="utf-8") as fh:
+                html = fh.read()
+        except OSError:
+            html = "<h1>Manual not found</h1><p>The file cyclelab/manual.html is missing.</p>"
+        self.browser.setHtml(html.replace("CycleLab version shown in Help &gt; About.",
+                                          f"This manual describes CycleLab {__version__}."))
+        b_home = QPushButton("Contents")
+        b_home.clicked.connect(lambda: self.goto(None))
+        b_back = QPushButton("Back")
+        b_back.clicked.connect(self.browser.backward)
+        self.search = QLineEdit()
+        self.search.setPlaceholderText("Search the manual (Enter = next match)")
+        self.search.returnPressed.connect(self.find_next)
+        b_find = QPushButton("Find next")
+        b_find.clicked.connect(self.find_next)
+        self.status = QLabel("")
+        top = QHBoxLayout()
+        for wdg in (b_home, b_back, self.search, b_find, self.status):
+            top.addWidget(wdg)
+        lay = QVBoxLayout(self)
+        lay.addLayout(top)
+        lay.addWidget(self.browser)
+
+    def goto(self, anchor):
+        if anchor:
+            self.browser.scrollToAnchor(anchor)
+        else:
+            self.browser.verticalScrollBar().setValue(0)
+
+    def find_next(self):
+        text = self.search.text().strip()
+        if not text:
+            return
+        if self.browser.find(text):
+            self.status.setText("")
+            return
+        # wrap around to the top
+        cur = self.browser.textCursor()
+        cur.movePosition(cur.MoveOperation.Start)
+        self.browser.setTextCursor(cur)
+        self.status.setText("" if self.browser.find(text) else "Not found")
+
+
 # ====================================================================== main window
 class MainWindow(QMainWindow):
     def __init__(self):
@@ -173,7 +232,7 @@ class MainWindow(QMainWindow):
             except Exception as e:  # noqa: BLE001
                 self.log(f"Could not load default model: {e}")
         self._update_nn_status()
-        self.log("Welcome to CycleLab. Load data (File > Open) or try a demo on the Data tab.")
+        self.log("Welcome to CycleLab. Load data (File > Open) or try a demo on the Data tab. Press F1 for the user manual.")
 
     # ------------------------------------------------------------------ utilities
     def log(self, msg):
@@ -228,6 +287,14 @@ class MainWindow(QMainWindow):
         a.triggered.connect(self.close)
         m.addAction(a)
         h = self.menuBar().addMenu("&Help")
+        a = QAction("&User manual", self)
+        a.setShortcut(QKeySequence.HelpContents)  # F1
+        a.triggered.connect(lambda: self.show_manual(TAB_ANCHORS.get(self.tabs.currentIndex())))
+        h.addAction(a)
+        a = QAction("Manual &contents", self)
+        a.triggered.connect(lambda: self.show_manual(None))
+        h.addAction(a)
+        h.addSeparator()
         a = QAction("&About", self)
         a.triggered.connect(lambda: QMessageBox.about(
             self, "About CycleLab",
@@ -237,6 +304,14 @@ class MainWindow(QMainWindow):
             "Built with NumPy, SciPy, pandas, Matplotlib, scikit-learn (BSD) and "
             "PySide6 / Qt (LGPLv3). See THIRD_PARTY_LICENSES.md."))
         h.addAction(a)
+
+    def show_manual(self, anchor=None):
+        if getattr(self, "_manual", None) is None:
+            self._manual = ManualDialog(self)
+        self._manual.goto(anchor)
+        self._manual.show()
+        self._manual.raise_()
+        self._manual.activateWindow()
 
     # ================================================================== DATA TAB
     def _build_data_tab(self):

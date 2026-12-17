@@ -16,6 +16,9 @@ Double-click `CycleLab.bat`, or run:
 To install on another machine: `python -m venv .venv`, then
 `.\.venv\Scripts\python.exe -m pip install -r requirements.txt`.
 
+A full user manual is built in: press **F1** (opens at the section for the current tab) or use
+**Help > User manual**. Its source is `cyclelab/manual.html`.
+
 ## Tabs
 
 1. **Data**: load CSV/TXT/Excel (header auto-detected), choose x and value columns, resample

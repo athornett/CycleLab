@@ -1,0 +1,329 @@
+<html>
+<head>
+<style>
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10pt; line-height: 1.4; }
+h1 { font-size: 18pt; color: #1f4e79; }
+h2 { font-size: 14pt; color: #1f4e79; margin-top: 18px; border-bottom: 1px solid #9db4cc; }
+h3 { font-size: 11pt; color: #2e5f8a; margin-top: 12px; }
+td, th { padding: 3px 6px; vertical-align: top; }
+th { background: #dde7f1; text-align: left; }
+code { font-family: Consolas, monospace; background: #f0f0f0; }
+.note { background: #fff6d9; padding: 6px; border: 1px solid #e6c96b; }
+.tip  { background: #e7f4e4; padding: 6px; border: 1px solid #9cc98f; }
+</style>
+</head>
+<body>
+
+<h1>CycleLab user manual</h1>
+<p>CycleLab is a desktop program for finding, testing and extracting periodic signals:
+Milankovitch cycles in sedimentary records, interferometer fringes, and any other
+quasi-periodic data (tides, climate series, vibration, biological rhythms and so on).
+It also has a neural network that learns to recognise real cycles from your own labelled data.</p>
+
+<p><b>Contents</b><br>
+<a href="#start">1. Getting started</a><br>
+<a href="#concepts">2. Key ideas: units, frequency, period, red noise</a><br>
+<a href="#data">3. Data tab</a><br>
+<a href="#spectrum">4. Spectrum tab</a><br>
+<a href="#evolutive">5. Evolutive tab</a><br>
+<a href="#filter">6. Filter tab</a><br>
+<a href="#sedrate">7. Sedimentation rate and tuning tab</a><br>
+<a href="#fringes">8. Fringes tab</a><br>
+<a href="#nn">9. Neural network tab</a><br>
+<a href="#workflows">10. Example workflows</a><br>
+<a href="#limits">11. Limitations and good practice</a><br>
+<a href="#files">12. Files, installation and GitHub</a><br>
+<a href="#licence">13. Licences</a><br>
+<a href="#refs">14. Methods and references</a></p>
+
+<!-- ============================================================ -->
+<h2><a name="start"></a>1. Getting started</h2>
+<ul>
+<li><b>Start the program:</b> double-click <code>CycleLab.bat</code> in the CycleLab folder, or run
+<code>.venv\Scripts\python.exe run.py</code>.</li>
+<li><b>Try it first with the demos</b> on the Data tab: <i>Demo: Milankovitch depth series</i> (a
+30 m section at 2 cm/kyr with 405, 125, 95, 41, 23 and 19 kyr cycles plus red noise) and
+<i>Demo: noisy chirped fringe profile</i>. The Fringes tab also has a <i>Demo interferogram</i>.</li>
+<li>Work through the tabs from left to right: <b>Data</b>, then <b>Spectrum</b>, then the others as needed.
+Every tab works on the series currently processed on the Data tab.</li>
+<li>Messages and numerical results appear in the <b>log panel</b> at the bottom of the window.
+Long jobs (sedimentation-rate scans, neural-network training) show progress in the status bar.</li>
+<li>Every plot has a Matplotlib toolbar: zoom, pan, home and <b>save figure</b> (PNG, PDF, SVG).</li>
+<li>Press <b>F1</b> at any time to open this manual at the section for the current tab.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2><a name="concepts"></a>2. Key ideas</h2>
+<h3>Units</h3>
+<p>CycleLab never assumes units. The <b>x units</b> box on the Data tab (for example m, cm, kyr, px, s)
+labels all axes. Periods are given in those units and frequencies in cycles per unit. The
+sedimentation-rate tab is the exception: it expects depth in <b>metres</b> and works in cm/kyr.</p>
+<h3>Frequency and period</h3>
+<p>Period = 1 / frequency. With sample spacing <i>dx</i>, the shortest detectable period (the
+<b>Nyquist period</b>) is 2&times;dx. The longest meaningful period is about half the record
+length; trust only cycles that repeat at least 3 or 4 times.</p>
+<h3>Red noise and significance</h3>
+<p>Most natural records are dominated by <b>red noise</b>: random fluctuations with more power at long
+periods, which is well described by an AR(1) process. A spectral peak only counts as a cycle if it rises
+above what red noise alone would produce. CycleLab fits an AR(1) background and draws 90%, 95% and 99%
+confidence levels (chi-square distribution with the spectrum's degrees of freedom).</p>
+<p class="note"><b>Multiple testing:</b> a spectrum has hundreds of frequencies, so about 5% of them pass
+the 95% level by chance and about 1% pass 99%. Treat isolated peaks with caution and look for groups of
+peaks whose period <i>ratios</i> fit a physical model (for example 405 : 100 : 41 : 21 kyr).</p>
+
+<!-- ============================================================ -->
+<h2><a name="data"></a>3. Data tab</h2>
+<h3>Loading data</h3>
+<p><i>File &gt; Open data</i> or <i>Open data file...</i> reads CSV, TXT, DAT, TSV and Excel (.xlsx/.xls)
+files. The separator (comma, tab, semicolon, space) and whether the first row is a header are detected
+automatically. Lines starting with <code>#</code> are ignored.</p>
+<table border="1" cellspacing="0">
+<tr><th>Control</th><th>Meaning</th></tr>
+<tr><td>x column</td><td>Depth, time or position. Choose <i>&lt;row index&gt;</i> if the file has no x column (samples are then numbered 0, 1, 2 ...).</td></tr>
+<tr><td>value column</td><td>The measured quantity (proxy, intensity ...).</td></tr>
+<tr><td>x units</td><td>Label used on every axis and in results.</td></tr>
+<tr><td>Resample step dx</td><td>Spectral methods need even spacing. The data are linearly interpolated onto a grid with this step. <i>auto</i> uses the median spacing. Missing values are dropped, data are sorted, and repeated x values are averaged.</td></tr>
+<tr><td>Detrend</td><td><b>none</b>; <b>mean</b> (subtract the mean); <b>linear</b>; <b>poly</b> (polynomial, degree = Param); <b>lowess</b> (robust local regression, Param = span as a fraction of the record, for example 0.3). Removing long-term trends stops them leaking power into the low-frequency end of the spectrum.</td></tr>
+<tr><td>Standardise</td><td>Scale to zero mean and unit variance.</td></tr>
+<tr><td>Apply</td><td>Runs the processing and plots the raw data with the trend (top) and the processed series (bottom).</td></tr>
+<tr><td>Export processed series</td><td>Saves x, processed value and trend as CSV.</td></tr>
+</table>
+<p class="tip">The info box reports the number of samples, whether the sampling was uneven, the
+resampled step, the Nyquist period and the longest resolvable period. For a LOWESS trend, choose a span
+that is clearly longer than the longest cycle you want to keep.</p>
+
+<!-- ============================================================ -->
+<h2><a name="spectrum"></a>4. Spectrum tab</h2>
+<table border="1" cellspacing="0">
+<tr><th>Method</th><th>When to use</th></tr>
+<tr><td><b>MTM (multitaper)</b></td><td>The default and usually the best choice. Several orthogonal (Slepian) tapers are averaged with Thomson's adaptive weighting, which gives low variance and little leakage. Peaks are flat-topped with a width of about &plusmn;NW / (record length).</td></tr>
+<tr><td><b>Periodogram (Hann)</b></td><td>Sharper peaks but much noisier (2 degrees of freedom).</td></tr>
+<tr><td><b>Lomb-Scargle</b></td><td>Uses the original <i>unevenly spaced</i> samples (trend removed) without interpolation. Best for gappy or irregular records.</td></tr>
+</table>
+<h3>Options</h3>
+<ul>
+<li><b>Time-bandwidth NW:</b> 2 is standard; 3 or 4 gives smoother spectra with wider peaks. The number of tapers is 2NW&minus;1.</li>
+<li><b>Zero-pad factor:</b> interpolates the spectrum more finely. It does not add resolution.</li>
+<li><b>Red noise:</b> <i>robust AR(1)</i> fits the background to a median-smoothed spectrum (Mann &amp; Lees 1996), so strong peaks do not inflate it. <i>Classic AR(1)</i> uses the lag-1 autocorrelation of the series. <i>none</i> draws no confidence levels.</li>
+<li><b>Peak table level:</b> only local maxima above this confidence level are listed. Peaks closer together than the MTM bandwidth are merged and the strongest is kept. The table gives period, frequency and power relative to the AR(1) background. Without red noise, the 20 strongest peaks are listed.</li>
+<li><b>x axis:</b> period (log scale, long periods on the left) or frequency.</li>
+<li><b>Export spectrum:</b> saves frequency, period, power, the AR(1) background and the confidence levels as CSV.</li>
+</ul>
+<p>The log reports the fitted AR(1) coefficient <i>rho</i> and the significant periods.</p>
+
+<!-- ============================================================ -->
+<h2><a name="evolutive"></a>5. Evolutive tab</h2>
+<p>Shows how the spectrum changes along the record: changes in sedimentation rate, fringe chirp,
+hiatuses and so on. The top panel shows the series; the bottom panel shows power against position and period.</p>
+<ul>
+<li><b>Sliding MTM / sliding periodogram:</b> a spectrum is computed in a moving window (each window is
+linearly detrended). <b>Window length</b> defaults to 1/5 of the record and <b>step</b> to window/10. Longer
+windows resolve frequency better; shorter windows resolve position better. <b>Normalise each window</b>
+scales each column to a maximum of 1, which is useful when amplitude varies.</li>
+<li><b>Morlet wavelet:</b> continuous wavelet transform (&omega;<sub>0</sub> = 6) after Torrence &amp; Compo (1998).
+The hatched region is the <b>cone of influence</b>, where edge effects make the power unreliable.</li>
+<li><b>Max period shown</b> limits the vertical axis.</li>
+</ul>
+<p class="tip">In a depth series, a band that drifts to longer periods usually means the sedimentation
+rate increased. Compare with the evolutive sedimentation-rate scan (tab 5).</p>
+
+<!-- ============================================================ -->
+<h2><a name="filter"></a>6. Filter tab</h2>
+<p>Extracts one cycle band and demodulates it.</p>
+<ul>
+<li><b>Gaussian:</b> smooth bandpass whose response falls to half amplitude at the shortest and longest
+periods you enter.</li>
+<li><b>Flat-top (Taner-type):</b> passes the band unchanged and rolls off outside it with a Gaussian edge.
+<b>Roll-off</b> sets the edge width as a fraction of the band width.</li>
+<li><b>Centre on strongest spectral peak:</b> finds the dominant MTM peak and sets a &plusmn;15% band around it.</li>
+</ul>
+<p>The output panels are:</p>
+<ol>
+<li>the data with the filtered cycle (scaled for display);</li>
+<li>the filtered cycle with its <b>Hilbert amplitude envelope</b>: for example, the eccentricity modulation
+of a precession band, or fringe visibility;</li>
+<li>the <b>instantaneous period</b> along the record (a variable-rate indicator).</li>
+</ol>
+<p>The log reports the median instantaneous period and the <b>number of cycles</b> counted, which is the basis of
+floating astrochronology (for example, number of 405 kyr cycles &times; 405 kyr = duration). <i>Export</i> saves all curves
+as CSV. Avoid interpreting about one cycle length at each end, where filters have edge effects.</p>
+
+<!-- ============================================================ -->
+<h2><a name="sedrate"></a>7. Sedimentation rate and tuning tab</h2>
+<h3>Sedimentation-rate scan</h3>
+<p>For each trial sedimentation rate, the astronomical target periods (kyr) are converted to depth periods,
+and a target spectrum is correlated with the data's MTM spectrum. The best rate gives the highest correlation.
+This follows the COCO idea of Li et al. (2018), but it is an <b>independent implementation</b> and its
+statistics differ in detail.</p>
+<table border="1" cellspacing="0">
+<tr><th>Control</th><th>Meaning</th></tr>
+<tr><td>Target periods</td><td><code>period:weight</code> pairs separated by commas, for example <code>405:1, 125:0.6, 95:0.5, 41:0.8, 23:0.5, 19:0.4</code>. The default uses approximate present-day periods. <b>For deep time, shorten obliquity and precession</b> (Earth-Moon distance and day length were different), for example from Laskar et al. (2004) or Waltham (2015).</td></tr>
+<tr><td>Min / max rate, number of rates</td><td>Search range in cm/kyr (logarithmically spaced).</td></tr>
+<tr><td>AR(1) simulations</td><td>Number of red-noise surrogate series with the same lag-1 autocorrelation as the data. The p-value is the fraction of surrogates that correlate at least as well. 200 or more is recommended for publication; 0 skips the test.</td></tr>
+<tr><td>Sliding window</td><td>The <b>evolutive scan</b> repeats the correlation in moving windows (no p-values) and shows correlation against depth and rate. The cyan line follows the best rate.</td></tr>
+</table>
+<p>The result plots are: correlation; p-value (dashed line = 0.01, dotted = 0.05); and the number of target periods that fall in the
+resolvable range at each rate. Be suspicious of a maximum where only 2 or 3 target periods fit.
+The best rate is copied into the Age model box automatically.</p>
+<h3>Age model</h3>
+<ul>
+<li><b>Constant rate:</b> converts depth (m) to time (kyr) with the given rate, starting at 0.</li>
+<li><b>Tie points:</b> one <code>depth, age</code> pair per line (at least two). Ages are interpolated linearly
+between tie points and extrapolated at the ends. Ages must increase with depth.</li>
+</ul>
+<p>After conversion, the series is reloaded on the Data tab with x = <code>age_kyr</code> and units kyr.
+Re-run the spectrum to check that the expected astronomical periods now appear.</p>
+
+<!-- ============================================================ -->
+<h2><a name="fringes"></a>8. Fringes tab</h2>
+<p>Fringe analysis by the Fourier-transform method (Takeda et al. 1982). The fringe pattern is treated as
+a carrier frequency; the carrier side-lobe is isolated in the Fourier domain, and its phase gives the
+wavefront or surface deviation.</p>
+<h3>Input</h3>
+<ul>
+<li><b>Open interferogram image</b> (PNG, JPG, TIFF, BMP; converted to greyscale) or <b>Demo interferogram</b>.</li>
+<li><b>Source:</b> an image profile, or the current 1D series from the Data tab (for example a scanned
+fringe profile or a detector time series). For 1D data the un-detrended intensity is used, so that visibility can be computed.</li>
+<li><b>Direction:</b> <i>Profile along x</i> averages rows (for vertical fringes); <i>along y</i> averages columns.
+<b>Average band from/to</b> chooses which rows or columns are averaged (shown as a red box; 0/end = all).</li>
+<li><b>Wavelength (nm)</b> converts phase to optical path difference (OPD). Tick <b>double pass</b> for
+reflection set-ups (Michelson, Fizeau, Twyman-Green) to get surface height = OPD/2.</li>
+<li><b>Filter width:</b> width of the sideband filter as a multiple of the carrier frequency. Wider filters
+follow rapid phase changes but pass more noise. Increase it if the phase varies quickly across the field.</li>
+</ul>
+<h3>Analyse 1D profile</h3>
+<p>Shows the profile with its envelope, the phase deviation after carrier removal (in nm of OPD or height),
+and the fringe visibility (I<sub>max</sub>&minus;I<sub>min</sub>)/(I<sub>max</sub>+I<sub>min</sub>).
+The info box reports the carrier period, the <b>number of fringes</b> across the profile, the phase range in
+waves and nm, and the median visibility.</p>
+<h3>Analyse 2D phase map</h3>
+<p>Finds the carrier peak in the 2D spectrum automatically, filters it, and shows the wrapped phase and the
+unwrapped OPD or height map with tilt removed. It reports the carrier period and angle, peak-to-valley and RMS.</p>
+<p class="note">The method requires a clear carrier: there should be several fringes across the field, and the
+local fringe frequency must not change too much (no closed fringes). Unwrapping is a simple path method that
+works for clean, continuous maps. Noisy maps with discontinuities may show unwrapping streaks; crop the image or widen the filter.</p>
+
+<!-- ============================================================ -->
+<h2><a name="nn"></a>9. Neural network tab</h2>
+<h3>What it does</h3>
+<p>A multilayer perceptron (two hidden layers of 256 and 128 neurons) reads the series' MTM spectrum,
+divided by its fitted red-noise background, on 128 logarithmically spaced frequency bins. It outputs, for each bin,
+the <b>probability that a real periodic component is present</b>. Frequencies are measured relative to
+the Nyquist frequency, so one model works for metres, kyr, pixels or seconds.</p>
+<p>Unlike a fixed confidence level, the network learns what real cycles look like, including peaks
+broadened by drifting sedimentation rate, amplitude modulation, and the typical false peaks of red noise.</p>
+<h3>1. Pre-train</h3>
+<p>The included model (<code>models/default_model.pkl</code>) was trained on 4000 synthetic signals: AR(1) noise
+with 0 to 5 quasi-periodic components with random frequency drift and amplitude modulation. It loads
+automatically at start-up. <i>Train base model</i> retrains it from scratch (about 1 minute for 4000
+signals and 60 epochs); more signals and epochs give a slightly better model.</p>
+<h3>2. Detect</h3>
+<p><i>Detect cycles in current data</i> plots the MTM spectrum with its 95% level (top) and the network's
+probability against period (bottom). Detected periods are marked in red and listed in the table.
+Lowering the <b>threshold</b> finds weaker cycles but gives more false detections.</p>
+<h3>3. Learn from your data</h3>
+<ol>
+<li>Load a series whose cycles you know (for example a well-dated section, or a calibration interferogram).</li>
+<li>Type the known periods in the current x units, separated by commas, and click <i>Add current series as training example</i>.
+Leave the box empty to add a series known to contain <b>no</b> cycles; this teaches the network to reject noise.</li>
+<li>Repeat for as many series as you have.</li>
+<li>Click <i>Fine-tune on my examples</i>. Each example is augmented 60 times (random crops, added noise, scaling,
+reversal and sign flips) and mixed with 1000 fresh synthetic signals, so the network adapts to your data without forgetting the general case.</li>
+</ol>
+<p>After training or fine-tuning, the model is saved automatically to <code>models/default_model.pkl</code>.
+Use <i>Save model</i> / <i>Load model</i> to keep separate models (for example one for cyclostratigraphy, one for fringes).</p>
+<p class="note"><b>Privacy and safety:</b> a fine-tuned model file contains copies of your training series.
+Model files are Python pickles, which can run code when loaded: only load model files you created or trust.</p>
+<p class="tip">The network is a complement to the statistical tests, not a replacement. Report classical
+significance (Spectrum tab, sedimentation-rate p-values) in publications and use the network to screen data and flag candidates.</p>
+
+<!-- ============================================================ -->
+<h2><a name="workflows"></a>10. Example workflows</h2>
+<h3>Cyclostratigraphy of a depth series</h3>
+<ol>
+<li>Data: load the proxy against depth (m); detrend with LOWESS (span 0.3 to 0.5).</li>
+<li>Spectrum: MTM, NW = 2, robust AR(1). Note the significant depth periods and their ratios.</li>
+<li>Evolutive: check whether the dominant band is stable or drifts (changing sedimentation rate).</li>
+<li>Sed. rate: run the scan with a target suited to the age of the section and at least 200 simulations; check the evolutive scan.</li>
+<li>Convert depth to time with the best rate (or tie points), then return to Spectrum and confirm the astronomical periods.</li>
+<li>Filter: extract the 405 kyr eccentricity cycle, count cycles for duration, and examine the precession envelope.</li>
+<li>Neural network: Detect, as an independent check.</li>
+</ol>
+<h3>Interferogram</h3>
+<ol>
+<li>Fringes: open the image, set the wavelength (and double pass for reflection).</li>
+<li>Analyse 1D across the fringes for fringe count and visibility; Analyse 2D for the full OPD or height map.</li>
+<li>For a time series from a photodetector (for example a moving mirror), load it on the Data tab, choose source
+<i>Current 1D data series</i>, and count fringes. Use Evolutive or Filter to follow changes in fringe rate (velocity).</li>
+</ol>
+
+<!-- ============================================================ -->
+<h2><a name="limits"></a>11. Limitations and good practice</h2>
+<ul>
+<li>Interpolating uneven data smooths short periods. Choose dx close to the typical sample spacing, and cross-check with Lomb-Scargle.</li>
+<li>Expect some false peaks above the 95% level; prefer 99% and look for consistent period ratios.</li>
+<li>MTM peaks are flat-topped; their exact position within &plusmn;bandwidth is uncertain.</li>
+<li>The default astronomical target is approximate and present-day. Adjust it for deep time.</li>
+<li>Sedimentation-rate p-values test against AR(1) noise only. They do not exclude other non-astronomical cycles.</li>
+<li>Filter outputs and wavelet power are unreliable near the record ends.</li>
+<li>2D fringe unwrapping is basic. Closed fringes or large discontinuities need specialised unwrapping.</li>
+<li>Always cite the original method papers (section 14) when publishing.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2><a name="files"></a>12. Files, installation and GitHub</h2>
+<table border="1" cellspacing="0">
+<tr><th>Item</th><th>Purpose</th></tr>
+<tr><td><code>CycleLab.bat</code></td><td>Double-click launcher</td></tr>
+<tr><td><code>run.py</code></td><td>Python entry point</td></tr>
+<tr><td><code>cyclelab/</code></td><td>Program code: <code>preprocess</code>, <code>spectral</code>, <code>filters</code>, <code>sedrate</code>, <code>fringes</code>, <code>ml</code> (neural network), <code>gui</code>, and this manual (<code>manual.html</code>)</td></tr>
+<tr><td><code>models/default_model.pkl</code></td><td>Neural-network model, loaded at start-up</td></tr>
+<tr><td><code>tests/</code></td><td><code>test_engine.py</code> checks every method against signals with known answers; <code>smoke_gui.py</code> drives every tab automatically</td></tr>
+<tr><td><code>.venv/</code></td><td>Private Python environment (not uploaded to GitHub)</td></tr>
+</table>
+<h3>Installing on another computer</h3>
+<pre>git clone https://github.com/athornett/CycleLab
+cd CycleLab
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+.venv\Scripts\python.exe run.py</pre>
+<h3>GitHub</h3>
+<p>The project is in the <b>private</b> repository <code>athornett/CycleLab</code>. Git ignores everything in
+<code>models/</code> except <code>default_model.pkl</code>. Fine-tuning overwrites that file with a model containing your data,
+so if you do not want your data uploaded, save fine-tuned models under another name and do not commit the changed default model.
+To make the repository public: <code>gh repo edit athornett/CycleLab --visibility public --accept-visibility-change-consequences</code>.</p>
+
+<!-- ============================================================ -->
+<h2><a name="licence"></a>13. Licences</h2>
+<p>CycleLab's own code is original work under the <b>MIT licence</b> (file <code>LICENSE</code>): free to use,
+modify and redistribute, including commercially, if the copyright notice is kept. It contains <b>no code
+copied from Acycle, astrochron, pyleoclim or other packages</b>. The algorithms were implemented independently
+from the published methods. Methods themselves are not copyrightable, but cite the papers. CycleLab is not affiliated with or endorsed by the authors of Acycle.</p>
+<table border="1" cellspacing="0">
+<tr><th>Library</th><th>Licence</th></tr>
+<tr><td>PySide6 / Qt</td><td>LGPL-3.0, used unmodified as a dynamically loaded library, which is permitted under any licence. If you distribute a frozen .exe, keep Qt as replaceable libraries and include the LGPL text.</td></tr>
+<tr><td>NumPy, SciPy, pandas, scikit-learn</td><td>BSD-3-Clause</td></tr>
+<tr><td>Matplotlib</td><td>Matplotlib licence (PSF-style, BSD-compatible)</td></tr>
+<tr><td>openpyxl</td><td>MIT</td></tr>
+</table>
+<p>The default neural-network model was trained only on synthetic signals generated by CycleLab, so it carries no third-party data rights.
+Details are in <code>THIRD_PARTY_LICENSES.md</code>.</p>
+
+<!-- ============================================================ -->
+<h2><a name="refs"></a>14. Methods and references</h2>
+<ul>
+<li>Thomson, D.J. (1982). Spectrum estimation and harmonic analysis. <i>Proc. IEEE</i> 70, 1055&ndash;1096. (Multitaper, adaptive weighting)</li>
+<li>Percival, D.B. &amp; Walden, A.T. (1993). <i>Spectral Analysis for Physical Applications</i>. Cambridge University Press.</li>
+<li>Mann, M.E. &amp; Lees, J.M. (1996). Robust estimation of background noise and signal detection in climatic time series. <i>Climatic Change</i> 33, 409&ndash;445. (Robust red noise)</li>
+<li>Lomb, N.R. (1976). <i>Astrophys. Space Sci.</i> 39, 447&ndash;462; Scargle, J.D. (1982). <i>ApJ</i> 263, 835&ndash;853. (Lomb-Scargle)</li>
+<li>Torrence, C. &amp; Compo, G.P. (1998). A practical guide to wavelet analysis. <i>BAMS</i> 79, 61&ndash;78. (Wavelet, cone of influence)</li>
+<li>Cleveland, W.S. (1979). Robust locally weighted regression and smoothing scatterplots. <i>JASA</i> 74, 829&ndash;836. (LOWESS)</li>
+<li>Li, M., Kump, L.R., Hinnov, L.A. &amp; Mann, M.E. (2018). Tracking variable sedimentation rates and astronomical forcing in Phanerozoic paleoclimate proxy series with evolutionary correlation coefficients and hypothesis testing. <i>EPSL</i> 501, 165&ndash;179. (COCO concept)</li>
+<li>Laskar, J. et al. (2004). A long-term numerical solution for the insolation quantities of the Earth. <i>A&amp;A</i> 428, 261&ndash;285. (Astronomical periods)</li>
+<li>Waltham, D. (2015). Milankovitch period uncertainties and their impact on cyclostratigraphy. <i>J. Sed. Res.</i> 85, 990&ndash;998. (Deep-time periods)</li>
+<li>Takeda, M., Ina, H. &amp; Kobayashi, S. (1982). Fourier-transform method of fringe-pattern analysis for computer-based topography and interferometry. <i>JOSA</i> 72, 156&ndash;160. (Fringe phase)</li>
+<li>Rumelhart, D.E., Hinton, G.E. &amp; Williams, R.J. (1986). Learning representations by back-propagating errors. <i>Nature</i> 323, 533&ndash;536; Kingma, D.P. &amp; Ba, J. (2015). Adam: a method for stochastic optimization. <i>ICLR</i>. (Neural network training)</li>
+</ul>
+<p><i>CycleLab version shown in Help &gt; About.</i></p>
+</body>
+</html>
